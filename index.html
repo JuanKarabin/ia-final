@@ -106,17 +106,12 @@ function pans(i){const q=deck[pos];const p=st.pend[q.id]||{};p.a=i;st.pend[q.id]
  $('#res').innerHTML=`<div class="box hint">Guardé tu respuesta: <b>${esc(q.o[i])}</b>. No hay respuesta oficial para esta pregunta: verificala con los apuntes, consultá con compañeros o en clase de consulta. Podés cambiarla tocando otra opción.</div>
  <label class="meta"><input type="checkbox" ${p.f?'checked':''} onchange="st.pend['${q.id}'].f=this.checked;save()"> ❓ Marcar para consultar</label>
  <div class="row"><button class="btn sec" onclick="note('${q.t}')">📖 Repasar el tema</button><button class="btn" onclick="pos++;show()">Siguiente →</button></div>`}
-function exportPend(){const L=PEND.filter(q=>st.pend[q.id]).map(q=>`${q.id} [${q.src}] ${q.s}
-  Mi respuesta: ${q.o[st.pend[q.id].a]}${st.pend[q.id].f?'  (A CONSULTAR)':''}`).join('
-
-');
+function exportPend(){const L=PEND.filter(q=>st.pend[q.id]).map(q=>q.id+' ['+q.src+'] '+q.s+'\n  Mi respuesta: '+q.o[st.pend[q.id].a]+(st.pend[q.id].f?'  (A CONSULTAR)':'')).join('\n\n');
  if(!L){alert('Todavía no respondiste pendientes');return}
  (navigator.clipboard?navigator.clipboard.writeText(L).then(()=>alert('Copiado. Pegalo en Notas o WhatsApp.')):Promise.reject()).catch(()=>openM('<pre style="white-space:pre-wrap">'+esc(L)+'</pre>'))}
 function profe(){openM(PROFE)}
-function trans(i){openM(`<h2>${esc(TRANS[i].n)}</h2><input placeholder="Buscar en la clase…" style="width:100%;padding:10px;border-radius:10px;font:inherit" oninput="ftr(this.value)"><div id="trx" style="white-space:pre-wrap;font-size:14px">${esc(TRANS[i].t)}</div>`);window._ti=i}
-function ftr(v){const t=TRANS[window._ti].t;$('#trx').innerHTML=v.length<3?esc(t):t.split('
-').filter(l=>l.toLowerCase().includes(v.toLowerCase())).map(esc).join('
-')||'Sin resultados'}
+function trans(i){window._ti=i;openM('<h2>'+esc(TRANS[i].n)+'</h2><input placeholder="Buscar en la clase (ej: parcial, final, toman)" style="width:100%;padding:10px;border-radius:10px;font:inherit" oninput="ftr(this.value)"><div id="trx" style="white-space:pre-wrap;font-size:14px">'+esc(TRANS[i].t)+'</div>')}
+function ftr(v){const t=TRANS[window._ti].t;$('#trx').innerHTML=v.length<3?esc(t):(t.split('\n').filter(l=>l.toLowerCase().includes(v.toLowerCase())).map(esc).join('\n')||'Sin resultados')}
 function end(){const t=score.ok+score.bad;M.innerHTML=`<div class="card"><h2>Terminaste 🎉</h2><p>${score.ok} de ${t} correctas (${t?Math.round(100*score.ok/t):0}%).${mode=='exam'?'<br>Nota estimada: '+(t?Math.round(10*score.ok/t):0)+'/10':''}</p><button class="btn" onclick="start('${mode}')">Otra vuelta</button><button class="btn sec" onclick="start('wrong')">Repetir falladas (${Object.keys(st.wrong).length})</button><button class="btn sec" onclick="goHome()">Inicio</button></div>`}
 function openM(h){$('#mbody').innerHTML=h;$('#modal').classList.add('on');$('#modal').scrollTop=0}
 function closeM(){$('#modal').classList.remove('on')}
