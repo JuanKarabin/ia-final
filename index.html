@@ -53,13 +53,13 @@ main{max-width:720px;margin:0 auto;padding:14px}
 <header><button class="x" id="home" onclick="goHome()">⌂</button><h1 id="title">IA · Práctica para el final</h1><span id="cnt" class="meta"></span></header>
 <main id="main"></main>
 <div class="modal" id="modal"><div class="in"><button class="x" onclick="closeM()">✕ Cerrar</button><div id="mbody" class="notes"></div><button class="x" onclick="closeM()">✕ Cerrar</button></div></div>
-<script src="data.js"></script>
+<script src="data.js"></script><script src="pend.js"></script><script src="clases.js"></script>
 <script>
 const SECS={teoria:'Teoría',logica:'Lógica',busqueda:'Métodos de búsqueda',emparrillado:'Emparrillado',protocolos:'Análisis de protocolos'};
 const $=s=>document.querySelector(s), M=$('#main');
-let st=JSON.parse(localStorage.getItem('iaS')||'{}'); st.wrong=st.wrong||{}; st.seen=st.seen||{}; st.ok=st.ok||{}; st.secs=st.secs||Object.keys(SECS); st.onlyNew=!!st.onlyNew;
+let st=JSON.parse(localStorage.getItem('iaS')||'{}'); st.wrong=st.wrong||{}; st.seen=st.seen||{}; st.ok=st.ok||{}; st.secs=st.secs||Object.keys(SECS);st.pend=st.pend||{}; st.onlyNew=!!st.onlyNew;
 const save=()=>localStorage.setItem('iaS',JSON.stringify(st));
-const byId={}; Q.forEach(q=>byId[q.id]=q);
+const byId={}; Q.forEach(q=>byId[q.id]=q); PEND.forEach(q=>{q.pend=1;q.t=q.sec;q.h=({busqueda:'Leé en el anexo B qué nodos son solución y si mayor o menor heurística es mejor. Armá la tabla Paso / Nodo actual / Abiertos / Cerrados.',emparrillado:'Grupos: mínima distancia en las matrices. Relaciones: convertí cada frase del texto en flechas entre polos.',protocolos:'Buscá la línea exacta del protocolo: ¿concepto, característica, valor, metacomentario o incertidumbre?'})[q.sec];byId[q.id]=q});
 let deck=[],pos=0,score={ok:0,bad:0},mode='';
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -70,12 +70,17 @@ M.innerHTML=`<div class="card"><div class="stat"><div><b>${Q.length}</b><span cl
 <button class="btn" onclick="start('mix')">▶ Practicar (al azar)<small>de las secciones elegidas</small></button>
 <button class="btn sec" onclick="start('exam')">📝 Simulacro de parcial (25)<small>10 teoría/lógica + 5 búsqueda + 5 emparrillado + 5 protocolos, corrección al final de cada una</small></button>
 <button class="btn sec" style="border-color:var(--bad)" onclick="start('wrong')">🔁 Repetir preguntas que fallé (${nw})<small>Se quitan de la lista cuando las respondés bien</small></button></div>
+<div class="card"><b>📌 Pendientes (sin respuesta oficial)</b><div class="meta">Prácticos 2022–2026 del Compilado sin respuesta oficial disponible. Resolvelos vos con el anexo, guardá tu respuesta y marcá los que quieras consultar.</div>
+<button class="btn sec" onclick="start('pend')">📌 Practicar pendientes (${PEND.length})<small>${Object.keys(st.pend).length} respondidas por vos · ${Object.values(st.pend).filter(p=>p.f).length} marcadas para consultar</small></button>
+<button class="btn sec" onclick="start('pendflag')">❓ Ver las marcadas para consultar</button>
+<button class="btn sec" onclick="exportPend()">📋 Copiar mis respuestas de pendientes</button></div>
+${window.PROFE?`<div class="card"><b>🎙 Clases grabadas</b><button class="btn sec" onclick="profe()">🎯 Lo que el profe dijo que toman<small>Frases de las clases sobre parcial/final, por tema</small></button>${TRANS.map((t,i)=>`<span class="chip" onclick="trans(${i})">${esc(t.n)}</span>`).join('')}<div class="meta">Transcripción automática: puede tener errores de reconocimiento.</div></div>`:''}
 <div class="card"><b>Estudiar</b><div>${Object.entries(NOTES).map(([k,n])=>`<span class="chip" onclick="note('${k}')">${n.title}</span>`).join('')}</div>
 <button class="btn sec" onclick="guia()">📘 Guía de estudio completa</button></div>
 <div class="card meta">Las respuestas marcadas como <span class="badge v">✔ oficial</span> salen de parciales resueltos. Las demás son <span class="badge">razonadas</span> (deducidas de la teoría de la cátedra): si dudás, contrastalas con los apuntes.<br><br><button class="x" onclick="if(confirm('¿Borrar todo el progreso?')){localStorage.removeItem('iaS');location.reload()}">Borrar progreso</button></div>`}
 function tog(k){const i=st.secs.indexOf(k);i<0?st.secs.push(k):st.secs.splice(i,1);save();goHome()}
 function start(m){mode=m;let pool;
- if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
+ if(m=='pend')pool=PEND.slice();else if(m=='pendflag')pool=PEND.filter(q=>st.pend[q.id]&&st.pend[q.id].f);else if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
  else if(m=='exam'){const pick=(f,n)=>shuffle(Q.filter(f)).slice(0,n);pool=[...pick(q=>q.sec=='teoria'||q.sec=='logica',10),...pick(q=>q.sec=='busqueda',5),...pick(q=>q.sec=='emparrillado',5),...pick(q=>q.sec=='protocolos',5)]}
  else{pool=Q.filter(q=>st.secs.includes(q.sec));if(st.onlyNew){const n=pool.filter(q=>!st.seen[q.id]);if(n.length)pool=n}}
  if(!pool.length){alert(m=='wrong'?'¡No tenés preguntas falladas pendientes!':'No hay preguntas en esa selección');return}
@@ -83,19 +88,35 @@ function start(m){mode=m;let pool;
 function show(){const q=deck[pos];if(!q)return end();
  $('#cnt').textContent=`${pos+1}/${deck.length} · ✔${score.ok} ✘${score.bad}`;
  const ord=shuffle([0,1,2,3]);q._ord=ord;
- M.innerHTML=`<div class="card"><div class="meta">${SECS[q.sec]} · ${esc(q.src||'')} <span class="badge ${q.v?'v':''}">${q.v?'✔ oficial':'razonada'}</span></div>
+ M.innerHTML=`<div class="card"><div class="meta">${SECS[q.sec]} · ${esc(q.src||'')} ${q.pend?'<span class="badge" style="color:var(--warn);border-color:var(--warn)">sin respuesta oficial</span>':`<span class="badge ${q.v?'v':''}">${q.v?'✔ oficial':'razonada'}</span>`}</div>
  <div class="stem">${esc(q.s)}</div>
  <div class="tools">${q.img&&q.img.length?`<button onclick="annex()">🖼 Ver anexo</button>`:''}<button onclick="note('${q.t}')">📖 Leer sobre el tema</button><button onclick="hint()">💡 Pista</button></div>
  <div id="hint"></div>
  ${ord.map(i=>`<button class="opt" data-i="${i}" onclick="ans(${i})">${esc(q.o[i])}</button>`).join('')}
  <div id="res"></div></div>`;scrollTo(0,0)}
 function hint(){$('#hint').innerHTML=`<div class="box hint">💡 ${esc(deck[pos].h)}</div>`}
-function ans(i){const q=deck[pos];if(q._done)return;q._done=1;const good=i==q.a;
+function ans(i){const q=deck[pos];if(q.pend)return pans(i);if(q._done)return;q._done=1;const good=i==q.a;
  document.querySelectorAll('.opt').forEach(b=>{const k=+b.dataset.i;if(k==q.a)b.classList.add('ok');else if(k==i)b.classList.add('bad');b.disabled=true});
  st.seen[q.id]=1;if(good){score.ok++;st.ok[q.id]=1;if(st.wrong[q.id]){st.wrong[q.id]--;if(st.wrong[q.id]<=0)delete st.wrong[q.id]}}else{score.bad++;st.wrong[q.id]=2}save();
  $('#res').innerHTML=`<div class="box ${good?'res-ok':'res-bad'}"><b>${good?'¡Correcto!':'Incorrecto.'}</b> ${good?'':'La respuesta es: <b>'+esc(q.o[q.a])+'</b>'}<br><br>${esc(q.e)}${!good?'<br><br><span class="meta">Se agregó a "Repetir preguntas que fallé": vas a tener que acertarla 2 veces para sacarla.</span>':''}</div>
  <div class="row"><button class="btn sec" onclick="note('${q.t}')">📖 Repasar el tema</button><button class="btn" onclick="delete deck[pos]._done;pos++;show()">Siguiente →</button></div>`;
  $('#cnt').textContent=`${pos+1}/${deck.length} · ✔${score.ok} ✘${score.bad}`;$('#res').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function pans(i){const q=deck[pos];const p=st.pend[q.id]||{};p.a=i;st.pend[q.id]=p;save();
+ document.querySelectorAll('.opt').forEach(b=>{b.classList.toggle('ok',+b.dataset.i==i)});
+ $('#res').innerHTML=`<div class="box hint">Guardé tu respuesta: <b>${esc(q.o[i])}</b>. No hay respuesta oficial para esta pregunta: verificala con los apuntes, consultá con compañeros o en clase de consulta. Podés cambiarla tocando otra opción.</div>
+ <label class="meta"><input type="checkbox" ${p.f?'checked':''} onchange="st.pend['${q.id}'].f=this.checked;save()"> ❓ Marcar para consultar</label>
+ <div class="row"><button class="btn sec" onclick="note('${q.t}')">📖 Repasar el tema</button><button class="btn" onclick="pos++;show()">Siguiente →</button></div>`}
+function exportPend(){const L=PEND.filter(q=>st.pend[q.id]).map(q=>`${q.id} [${q.src}] ${q.s}
+  Mi respuesta: ${q.o[st.pend[q.id].a]}${st.pend[q.id].f?'  (A CONSULTAR)':''}`).join('
+
+');
+ if(!L){alert('Todavía no respondiste pendientes');return}
+ (navigator.clipboard?navigator.clipboard.writeText(L).then(()=>alert('Copiado. Pegalo en Notas o WhatsApp.')):Promise.reject()).catch(()=>openM('<pre style="white-space:pre-wrap">'+esc(L)+'</pre>'))}
+function profe(){openM(PROFE)}
+function trans(i){openM(`<h2>${esc(TRANS[i].n)}</h2><input placeholder="Buscar en la clase…" style="width:100%;padding:10px;border-radius:10px;font:inherit" oninput="ftr(this.value)"><div id="trx" style="white-space:pre-wrap;font-size:14px">${esc(TRANS[i].t)}</div>`);window._ti=i}
+function ftr(v){const t=TRANS[window._ti].t;$('#trx').innerHTML=v.length<3?esc(t):t.split('
+').filter(l=>l.toLowerCase().includes(v.toLowerCase())).map(esc).join('
+')||'Sin resultados'}
 function end(){const t=score.ok+score.bad;M.innerHTML=`<div class="card"><h2>Terminaste 🎉</h2><p>${score.ok} de ${t} correctas (${t?Math.round(100*score.ok/t):0}%).${mode=='exam'?'<br>Nota estimada: '+(t?Math.round(10*score.ok/t):0)+'/10':''}</p><button class="btn" onclick="start('${mode}')">Otra vuelta</button><button class="btn sec" onclick="start('wrong')">Repetir falladas (${Object.keys(st.wrong).length})</button><button class="btn sec" onclick="goHome()">Inicio</button></div>`}
 function openM(h){$('#mbody').innerHTML=h;$('#modal').classList.add('on');$('#modal').scrollTop=0}
 function closeM(){$('#modal').classList.remove('on')}
