@@ -57,7 +57,7 @@ main{max-width:720px;margin:0 auto;padding:14px}
 <script>
 const SECS={teoria:'Teoría',logica:'Lógica',busqueda:'Métodos de búsqueda',emparrillado:'Emparrillado',protocolos:'Análisis de protocolos'};
 const $=s=>document.querySelector(s), M=$('#main');
-let st=JSON.parse(localStorage.getItem('iaS')||'{}'); st.wrong=st.wrong||{}; st.seen=st.seen||{}; st.ok=st.ok||{}; st.secs=st.secs||Object.keys(SECS);st.pend=st.pend||{}; st.onlyNew=!!st.onlyNew;
+let st=JSON.parse(localStorage.getItem('iaS')||'{}'); st.wrong=st.wrong||{}; st.seen=st.seen||{}; st.ok=st.ok||{}; st.secs=st.secs||Object.keys(SECS);st.pend=st.pend||{}; st.onlyNew=!!st.onlyNew;st.del=st.del||{};
 const save=()=>localStorage.setItem('iaS',JSON.stringify(st));
 const byId={}; Q.forEach(q=>byId[q.id]=q); PEND.forEach(q=>{q.pend=1;q.t=q.sec;q.h=({busqueda:'Leé en el anexo B qué nodos son solución y si mayor o menor heurística es mejor. Armá la tabla Paso / Nodo actual / Abiertos / Cerrados.',emparrillado:'Grupos: mínima distancia en las matrices. Relaciones: convertí cada frase del texto en flechas entre polos.',protocolos:'Buscá la línea exacta del protocolo: ¿concepto, característica, valor, metacomentario o incertidumbre?'})[q.sec];byId[q.id]=q});
 let deck=[],pos=0,score={ok:0,bad:0},mode='';
@@ -77,12 +77,13 @@ M.innerHTML=`<div class="card"><div class="stat"><div><b>${Q.length}</b><span cl
 ${window.PROFE?`<div class="card"><b>🎙 Clases grabadas</b><button class="btn sec" onclick="profe()">🎯 Lo que el profe dijo que toman<small>Frases de las clases sobre parcial/final, por tema</small></button>${TRANS.map((t,i)=>`<span class="chip" onclick="trans(${i})">${esc(t.n)}</span>`).join('')}<div class="meta">Transcripción automática: puede tener errores de reconocimiento.</div></div>`:''}
 <div class="card"><b>Estudiar</b><div>${Object.entries(NOTES).map(([k,n])=>`<span class="chip" onclick="note('${k}')">${n.title}</span>`).join('')}</div>
 <button class="btn sec" onclick="guia()">📘 Guía de estudio completa</button></div>
-<div class="card meta">Las respuestas marcadas como <span class="badge v">✔ oficial</span> salen de parciales resueltos. Las demás son <span class="badge">razonadas</span> (deducidas de la teoría de la cátedra): si dudás, contrastalas con los apuntes.<br><br><button class="x" onclick="if(confirm('¿Borrar todo el progreso?')){localStorage.removeItem('iaS');location.reload()}">Borrar progreso</button></div>`}
+<div class="card meta">Las respuestas marcadas como <span class="badge v">✔ oficial</span> salen de parciales resueltos. Las demás son <span class="badge">razonadas</span> (deducidas de la teoría de la cátedra): si dudás, contrastalas con los apuntes.${Object.keys(st.del).length?`<br><br><button class="x" onclick="st.del={};save();goHome()">♻ Restaurar ${Object.keys(st.del).length} preguntas eliminadas</button>`:''}<br><br><button class="x" onclick="if(confirm('¿Borrar todo el progreso?')){localStorage.removeItem('iaS');location.reload()}">Borrar progreso</button></div>`}
 function tog(k){const i=st.secs.indexOf(k);i<0?st.secs.push(k):st.secs.splice(i,1);save();goHome()}
 function start(m){mode=m;let pool;
  if(m=='pend')pool=PEND.slice();else if(m=='pendflag')pool=PEND.filter(q=>st.pend[q.id]&&st.pend[q.id].f);else if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
  else if(m=='exam'){const pick=(f,n)=>shuffle(Q.filter(f)).slice(0,n);pool=[...pick(q=>q.sec=='teoria'||q.sec=='logica',10),...pick(q=>q.sec=='busqueda',5),...pick(q=>q.sec=='emparrillado',5),...pick(q=>q.sec=='protocolos',5)]}
  else{pool=Q.filter(q=>st.secs.includes(q.sec));if(st.onlyNew){const n=pool.filter(q=>!st.seen[q.id]);if(n.length)pool=n}}
+ pool=pool.filter(q=>!st.del[q.id]);
  if(!pool.length){alert(m=='wrong'?'¡No tenés preguntas falladas pendientes!':'No hay preguntas en esa selección');return}
  deck=m=='exam'?pool:shuffle(pool.slice());pos=0;score={ok:0,bad:0};show()}
 function show(){const q=deck[pos];if(!q)return end();
@@ -93,7 +94,10 @@ function show(){const q=deck[pos];if(!q)return end();
  <div class="tools">${q.img&&q.img.length?`<button onclick="annex()">🖼 Ver anexo</button>`:''}<button onclick="note('${q.t}')">📖 Leer sobre el tema</button><button onclick="hint()">💡 Pista</button></div>
  <div id="hint"></div>
  ${ord.map(i=>`<button class="opt" data-i="${i}" onclick="ans(${i})">${esc(q.o[i])}</button>`).join('')}
- <div id="res"></div></div>`;scrollTo(0,0)}
+ <div id="res"></div>
+ <div class="row" id="skip"><button class="btn sec" onclick="skipQ()">⏭ Pasar<small>vuelve al final</small></button><button class="btn sec" style="border-color:var(--bad)" onclick="delQ()">🗑 Eliminar pregunta<small>no vuelve a aparecer</small></button></div></div>`;scrollTo(0,0)}
+function skipQ(){const q=deck[pos];delete q._done;if(pos<deck.length-1){deck.splice(pos,1);deck.push(q)}else pos++;show()}
+function delQ(){const q=deck[pos];if(!confirm('¿Eliminar esta pregunta? No va a volver a aparecer (podés restaurarlas desde Inicio).'))return;st.del[q.id]=1;delete st.wrong[q.id];save();delete q._done;deck.splice(pos,1);show()}
 function hint(){$('#hint').innerHTML=`<div class="box hint">💡 ${esc(deck[pos].h)}</div>`}
 function ans(i){const q=deck[pos];if(q.pend)return pans(i);if(q._done)return;q._done=1;const good=i==q.a;
  document.querySelectorAll('.opt').forEach(b=>{const k=+b.dataset.i;if(k==q.a)b.classList.add('ok');else if(k==i)b.classList.add('bad');b.disabled=true});
