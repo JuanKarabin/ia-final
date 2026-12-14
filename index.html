@@ -53,7 +53,7 @@ main{max-width:720px;margin:0 auto;padding:14px}
 <header><button class="x" id="home" onclick="goHome()">⌂</button><h1 id="title">IA · Práctica para el final</h1><span id="cnt" class="meta"></span></header>
 <main id="main"></main>
 <div class="modal" id="modal"><div class="in"><button class="x" onclick="closeM()">✕ Cerrar</button><div id="mbody" class="notes"></div><button class="x" onclick="closeM()">✕ Cerrar</button></div></div>
-<script src="data.js"></script><script src="pend.js"></script><script src="clases.js"></script>
+<script src="data.js"></script><script src="pend.js"></script><script src="clases.js"></script><script src="fin.js"></script>
 <script>
 const SECS={teoria:'Teoría',logica:'Lógica',busqueda:'Métodos de búsqueda',emparrillado:'Emparrillado',protocolos:'Análisis de protocolos'};
 const $=s=>document.querySelector(s), M=$('#main');
@@ -70,6 +70,7 @@ M.innerHTML=`<div class="card"><div class="stat"><div><b>${Q.length}</b><span cl
 <button class="btn" onclick="start('mix')">▶ Practicar (al azar)<small>de las secciones elegidas</small></button>
 <button class="btn sec" onclick="start('exam')">📝 Simulacro de parcial (25)<small>10 teoría/lógica + 5 búsqueda + 5 emparrillado + 5 protocolos, corrección al final de cada una</small></button>
 <button class="btn sec" style="border-color:var(--bad)" onclick="start('wrong')">🔁 Repetir preguntas que fallé (${nw})<small>Se quitan de la lista cuando las respondés bien</small></button></div>
+<div class="card"><b>🏁 Finales anteriores</b><div class="meta">Formato real del final: unir frases con opciones y completar textos. Aprobás con 60% de cada ejercicio.</div>${FIN.map(f=>`<button class="btn sec" onclick="finStart('${f.id}')">🏁 ${esc(f.n)}<small>${f.ex.length} ejercicios${fs[f.id]!=null?' · mejor resultado: '+fs[f.id]+'%':''}</small></button>`).join('')}</div>
 <div class="card"><b>📌 Pendientes (sin respuesta oficial)</b><div class="meta">Prácticos 2022–2026 del Compilado sin respuesta oficial disponible. Resolvelos vos con el anexo, guardá tu respuesta y marcá los que quieras consultar.</div>
 <button class="btn sec" onclick="start('pend')">📌 Practicar pendientes (${PEND.length})<small>${Object.keys(st.pend).length} respondidas por vos · ${Object.values(st.pend).filter(p=>p.f).length} marcadas para consultar</small></button>
 <button class="btn sec" onclick="start('pendflag')">❓ Ver las marcadas para consultar</button>
@@ -78,6 +79,27 @@ ${window.PROFE?`<div class="card"><b>🎙 Clases grabadas</b><button class="btn 
 <div class="card"><b>Estudiar</b><div>${Object.entries(NOTES).map(([k,n])=>`<span class="chip" onclick="note('${k}')">${n.title}</span>`).join('')}</div>
 <button class="btn sec" onclick="guia()">📘 Guía de estudio completa</button></div>
 <div class="card meta">Las respuestas marcadas como <span class="badge v">✔ oficial</span> salen de parciales resueltos. Las demás son <span class="badge">razonadas</span> (deducidas de la teoría de la cátedra): si dudás, contrastalas con los apuntes.${Object.keys(st.del).length?`<br><br><button class="x" onclick="st.del={};save();goHome()">♻ Restaurar ${Object.keys(st.del).length} preguntas eliminadas</button>`:''}<br><br><button class="x" onclick="if(confirm('¿Borrar todo el progreso?')){localStorage.removeItem('iaS');location.reload()}">Borrar progreso</button></div>`}
+let fs=JSON.parse(localStorage.getItem('iaF')||'{}'),fin=null,fx=0,fsc=null;
+function finStart(id){fin=FIN.find(f=>f.id==id);fx=0;fsc={ok:0,tot:0,ap:0};mode='fin';finShow()}
+function finSel(e,j){return `<select class="fsel" data-j="${j}" style="font:inherit;padding:6px;border-radius:8px;max-width:100%"><option value="">— elegí —</option>${e.o.map((o,k)=>`<option value="${k+1}">${k+1}. ${esc(o)}</option>`).join('')}</select>`}
+function finShow(){const e=fin.ex[fx];if(!e)return finEnd();e._done=0;
+ $('#cnt').textContent=`${fx+1}/${fin.ex.length} · ✔${fsc.ok}/${fsc.tot}`;
+ let body;if(e.cloze){let j=0;body=`<div class="stem" style="line-height:2.2">${esc(e.q).replace(/\{\}/g,()=>`<b>(${j+1})</b> `+finSel(e,j++))}</div><div class="meta">Opciones (cada una se usa una vez, sobran algunas):<br>${e.o.map((o,k)=>(k+1)+'. '+esc(o)).join(' · ')}</div>`}
+ else body=`<div class="stem">${esc(e.q)}</div><div class="meta">${e.o.map((o,k)=>(k+1)+'. '+esc(o)).join('<br>')}</div>`+e.it.map((it,j)=>`<div class="box" style="margin:8px 0"><div>${esc(it.s)}</div>${finSel(e,j)}<div id="fe${j}"></div></div>`).join('');
+ M.innerHTML=`<div class="card"><div class="meta">${esc(fin.n)} · ${esc(e.t)} <span class="badge ${e.v?'v':''}">${e.v?'✔ corrección del final':'razonada'}</span></div>${body}
+ <div class="tools">${e.img?`<button onclick="finImg()">🖼 Ver imagen</button>`:''}<button onclick="$('#hint').innerHTML='<div class=&quot;box hint&quot;>💡 '+esc(fin.ex[fx].h)+'</div>'">💡 Pista</button></div><div id="hint"></div><div id="res"></div>
+ <div class="row" id="frow"><button class="btn" onclick="finCheck()">✔ Corregir</button><button class="btn sec" onclick="fx++;finShow()">⏭ Saltear</button></div></div>`;scrollTo(0,0)}
+function finImg(){openM('<p class="meta">Tocá y hacé zoom con dos dedos.</p>'+fin.ex[fx].img.map(s=>`<img src="${s}" loading="lazy">`).join(''))}
+function finCheck(){const e=fin.ex[fx];if(e._done)return;e._done=1;let ok=0;const L=[];
+ document.querySelectorAll('.fsel').forEach(sel=>{const j=+sel.dataset.j,it=e.it[j],g=+sel.value==it.a;if(g)ok++;sel.disabled=true;sel.style.border='2px solid var('+(g?'--ok':'--bad')+')';
+  const t=`${g?'✔':'✘ correcta: <b>'+it.a+'. '+esc(e.o[it.a-1])+'</b> —'} ${esc(it.e)}`;
+  if(e.cloze)L.push(`<b>(${j+1})</b> ${t}`);else $('#fe'+j).innerHTML=`<div class="meta">${t}</div>`});
+ const n=e.it.length,pc=Math.round(100*ok/n);fsc.ok+=ok;fsc.tot+=n;if(pc>=60)fsc.ap++;
+ $('#res').innerHTML=`<div class="box ${pc>=60?'res-ok':'res-bad'}"><b>${ok}/${n} (${pc}%) — ${pc>=60?'Aprobado':'No llega al 60%'}</b>${L.length?'<br><br>'+L.join('<br>'):''}</div>`;
+ $('#frow').innerHTML=`<button class="btn" onclick="fx++;finShow()">Siguiente →</button>`;
+ $('#cnt').textContent=`${fx+1}/${fin.ex.length} · ✔${fsc.ok}/${fsc.tot}`;$('#res').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function finEnd(){const pc=fsc.tot?Math.round(100*fsc.ok/fsc.tot):0;if(fsc.tot&&(fs[fin.id]==null||pc>fs[fin.id])){fs[fin.id]=pc;localStorage.setItem('iaF',JSON.stringify(fs))}
+ M.innerHTML=`<div class="card"><h2>Terminaste el final 🎉</h2><p>${fsc.ok} de ${fsc.tot} casilleros bien (${pc}%).<br>Ejercicios con 60% o más: ${fsc.ap} de ${fin.ex.length}.</p><button class="btn" onclick="finStart('${fin.id}')">Otra vez</button><button class="btn sec" onclick="goHome()">Inicio</button></div>`}
 function tog(k){const i=st.secs.indexOf(k);i<0?st.secs.push(k):st.secs.splice(i,1);save();goHome()}
 function start(m){mode=m;let pool;
  if(m=='pend')pool=PEND.slice();else if(m=='pendflag')pool=PEND.filter(q=>st.pend[q.id]&&st.pend[q.id].f);else if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
