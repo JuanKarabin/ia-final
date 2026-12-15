@@ -79,6 +79,8 @@ M.innerHTML=`<div class="card"><div class="stat"><div><b>${Q.length}</b><span cl
 ${window.PROFE?`<div class="card"><b>🎙 Clases grabadas</b><button class="btn sec" onclick="profe()">🎯 Lo que el profe dijo que toman<small>Frases de las clases sobre parcial/final, por tema</small></button>${TRANS.map((t,i)=>`<span class="chip" onclick="trans(${i})">${esc(t.n)}</span>`).join('')}<div class="meta">Transcripción automática: puede tener errores de reconocimiento.</div></div>`:''}
 <div class="card"><b>Estudiar</b><div>${Object.entries(NOTES).map(([k,n])=>`<span class="chip" onclick="note('${k}')">${n.title}</span>`).join('')}</div>
 <button class="btn sec" onclick="guia()">📘 Guía de estudio completa</button></div>
+<div class="card"><b>🔄 Pasar mi progreso a otro dispositivo</b><div class="meta">Exportá acá, mandate el código (WhatsApp, mail) y en el otro dispositivo tocá Importar. Se combinan los dos progresos: no se pierde nada de ninguno.</div>
+<button class="btn sec" onclick="expProg()">📤 Exportar mi progreso</button><button class="btn sec" onclick="impProg()">📥 Importar progreso de otro dispositivo</button></div>
 <div class="card meta">Las respuestas marcadas como <span class="badge v">✔ oficial</span> salen de parciales resueltos. Las demás son <span class="badge">razonadas</span> (deducidas de la teoría de la cátedra): si dudás, contrastalas con los apuntes.${Object.keys(st.del).length?`<br><br><button class="x" onclick="st.del={};save();goHome()">♻ Restaurar ${Object.keys(st.del).length} preguntas eliminadas</button>`:''}<br><br><button class="x" onclick="if(confirm('¿Borrar todo el progreso?')){localStorage.removeItem('iaS');location.reload()}">Borrar progreso</button></div>`}
 let fs=JSON.parse(localStorage.getItem('iaF')||'{}'),fin=null,fx=0,fsc=null;
 function finStart(id){fin=FIN.find(f=>f.id==id);fx=0;fsc={ok:0,tot:0,ap:0};mode='fin';finShow()}
@@ -116,6 +118,17 @@ function errs(){const G={};Object.entries(st.err).forEach(([id,p])=>{const it=er
   G[k].sort((a,b)=>b.n-a.n).forEach(x=>{h+=`<div class="box" style="border:1px solid var(--bd)"><div class="meta">${esc(x.src||'')}${x.n>1?' · <b style="color:var(--bad)">fallada '+x.n+' veces</b>':''}</div>
   <p>❓ <b>Si te preguntan:</b> ${esc(x.s)}</p><p>✅ <b>Entonces:</b> ${esc(x.c)}</p>${x.w?`<p>🚫 <b>Cuidado:</b> solías pensar «${esc(x.w)}», pero en realidad es «${esc(x.c)}».</p>`:''}${x.e?`<p class="meta">💬 ${esc(x.e)}</p>`:''}</div>`})});
  h+='<hr>'+ALGOS;openM(h)}
+function expProg(){const L='IAPROG:'+btoa(unescape(encodeURIComponent(JSON.stringify({st,fs}))));
+ openM(`<h2>📤 Tu progreso</h2><p>Copiá este código y mandátelo (WhatsApp, mail, etc.). En el otro dispositivo: Inicio → 📥 Importar.</p><textarea id="pt" readonly style="width:100%;height:200px;font-size:11px">${L}</textarea><button class="btn" onclick="$('#pt').select();(navigator.clipboard?navigator.clipboard.writeText($('#pt').value):Promise.reject()).then(()=>alert('Copiado'),()=>{document.execCommand('copy');alert('Copiado')})">📋 Copiar código</button>`)}
+function impProg(){openM(`<h2>📥 Importar progreso</h2><p>Pegá el código que exportaste en el otro dispositivo. Se suma a lo que ya tenés acá.</p><textarea id="pt" style="width:100%;height:200px;font-size:11px" placeholder="IAPROG:..."></textarea><button class="btn" onclick="doImp()">Importar y combinar</button>`)}
+function doImp(){let d;try{const v=$('#pt').value.trim().replace(/^IAPROG:/,'').replace(/\\s/g,'');d=JSON.parse(decodeURIComponent(escape(atob(v))))}catch(e){alert('El código no es válido. Copialo completo.');return}
+ const o=d.st||{},mx=(a,b)=>Math.max(a||0,b||0);
+ ['seen','ok','del'].forEach(k=>Object.assign(st[k],o[k]||{}));
+ Object.entries(o.wrong||{}).forEach(([k,v])=>st.wrong[k]=mx(st.wrong[k],v));
+ Object.entries(o.err||{}).forEach(([k,v])=>{const p=st.err[k];if(!p){st.err[k]=v;return}p.n=mx(p.n,v.n);if(v.w&&(!p.w||(v.d||0)>(p.d||0))){p.w=v.w;p.d=v.d}});
+ Object.entries(o.pend||{}).forEach(([k,v])=>{if(!st.pend[k])st.pend[k]=v;else if(v.f)st.pend[k].f=true});
+ Object.entries(d.fs||{}).forEach(([k,v])=>fs[k]=mx(fs[k],v));
+ save();localStorage.setItem('iaF',JSON.stringify(fs));closeM();goHome();alert('¡Listo! Progreso combinado.')}
 function tog(k){const i=st.secs.indexOf(k);i<0?st.secs.push(k):st.secs.splice(i,1);save();goHome()}
 function start(m){mode=m;let pool;
  if(m=='pend')pool=PEND.slice();else if(m=='pendflag')pool=PEND.filter(q=>st.pend[q.id]&&st.pend[q.id].f);else if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
