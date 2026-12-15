@@ -53,11 +53,11 @@ main{max-width:720px;margin:0 auto;padding:14px}
 <header><button class="x" id="home" onclick="goHome()">⌂</button><h1 id="title">IA · Práctica para el final</h1><span id="cnt" class="meta"></span></header>
 <main id="main"></main>
 <div class="modal" id="modal"><div class="in"><button class="x" onclick="closeM()">✕ Cerrar</button><div id="mbody" class="notes"></div><button class="x" onclick="closeM()">✕ Cerrar</button></div></div>
-<script src="data.js"></script><script src="pend.js"></script><script src="clases.js"></script><script src="fin.js"></script>
+<script src="data.js"></script><script src="pend.js"></script><script src="clases.js"></script><script src="fin.js"></script><script src="err.js"></script>
 <script>
 const SECS={teoria:'Teoría',logica:'Lógica',busqueda:'Métodos de búsqueda',emparrillado:'Emparrillado',protocolos:'Análisis de protocolos'};
 const $=s=>document.querySelector(s), M=$('#main');
-let st=JSON.parse(localStorage.getItem('iaS')||'{}'); st.wrong=st.wrong||{}; st.seen=st.seen||{}; st.ok=st.ok||{}; st.secs=st.secs||Object.keys(SECS);st.pend=st.pend||{}; st.onlyNew=!!st.onlyNew;st.del=st.del||{};
+let st=JSON.parse(localStorage.getItem('iaS')||'{}'); st.wrong=st.wrong||{}; st.seen=st.seen||{}; st.ok=st.ok||{}; st.secs=st.secs||Object.keys(SECS);st.pend=st.pend||{}; st.onlyNew=!!st.onlyNew;st.del=st.del||{};st.err=st.err||{};Object.keys(st.wrong).forEach(i=>{if(!st.err[i])st.err[i]={n:1}});
 const save=()=>localStorage.setItem('iaS',JSON.stringify(st));
 const byId={}; Q.forEach(q=>byId[q.id]=q); PEND.forEach(q=>{q.pend=1;q.t=q.sec;q.h=({busqueda:'Leé en el anexo B qué nodos son solución y si mayor o menor heurística es mejor. Armá la tabla Paso / Nodo actual / Abiertos / Cerrados.',emparrillado:'Grupos: mínima distancia en las matrices. Relaciones: convertí cada frase del texto en flechas entre polos.',protocolos:'Buscá la línea exacta del protocolo: ¿concepto, característica, valor, metacomentario o incertidumbre?'})[q.sec];byId[q.id]=q});
 let deck=[],pos=0,score={ok:0,bad:0},mode='';
@@ -70,6 +70,7 @@ M.innerHTML=`<div class="card"><div class="stat"><div><b>${Q.length}</b><span cl
 <button class="btn" onclick="start('mix')">▶ Practicar (al azar)<small>de las secciones elegidas</small></button>
 <button class="btn sec" onclick="start('exam')">📝 Simulacro de parcial (25)<small>10 teoría/lógica + 5 búsqueda + 5 emparrillado + 5 protocolos, corrección al final de cada una</small></button>
 <button class="btn sec" style="border-color:var(--bad)" onclick="start('wrong')">🔁 Repetir preguntas que fallé (${nw})<small>Se quitan de la lista cuando las respondés bien</small></button></div>
+<div class="card"><b>🎯 Antes del examen</b><button class="btn" style="background:var(--bad)" onclick="errs()">🎯 Dónde me suelo equivocar (${Object.keys(st.err).length})<small>Resumen de tus errores de todas las secciones: "si te preguntan X → Y", "cuidado con…"</small></button><button class="btn sec" onclick="openM(ALGOS)">🧭 Algoritmos de búsqueda en criollo<small>Amplitud, profundidad, escaladas, primero el mejor, beam, A*</small></button></div>
 <div class="card"><b>🏁 Finales anteriores</b><div class="meta">Formato real del final: unir frases con opciones y completar textos. Aprobás con 60% de cada ejercicio.</div>${FIN.map(f=>`<button class="btn sec" onclick="finStart('${f.id}')">🏁 ${esc(f.n)}<small>${f.ex.length} ejercicios${fs[f.id]!=null?' · mejor resultado: '+fs[f.id]+'%':''}</small></button>`).join('')}</div>
 <div class="card"><b>📌 Pendientes (sin respuesta oficial)</b><div class="meta">Prácticos 2022–2026 del Compilado sin respuesta oficial disponible. Resolvelos vos con el anexo, guardá tu respuesta y marcá los que quieras consultar.</div>
 <button class="btn sec" onclick="start('pend')">📌 Practicar pendientes (${PEND.length})<small>${Object.keys(st.pend).length} respondidas por vos · ${Object.values(st.pend).filter(p=>p.f).length} marcadas para consultar</small></button>
@@ -91,15 +92,30 @@ function finShow(){const e=fin.ex[fx];if(!e)return finEnd();e._done=0;
  <div class="row" id="frow"><button class="btn" onclick="finCheck()">✔ Corregir</button><button class="btn sec" onclick="fx++;finShow()">⏭ Saltear</button></div></div>`;scrollTo(0,0)}
 function finImg(){openM('<p class="meta">Tocá y hacé zoom con dos dedos.</p>'+fin.ex[fx].img.map(s=>`<img src="${s}" loading="lazy">`).join(''))}
 function finCheck(){const e=fin.ex[fx];if(e._done)return;e._done=1;let ok=0;const L=[];
- document.querySelectorAll('.fsel').forEach(sel=>{const j=+sel.dataset.j,it=e.it[j],g=+sel.value==it.a;if(g)ok++;sel.disabled=true;sel.style.border='2px solid var('+(g?'--ok':'--bad')+')';
+ document.querySelectorAll('.fsel').forEach(sel=>{const j=+sel.dataset.j,it=e.it[j],g=+sel.value==it.a;if(g)ok++;else logErr('F:'+fin.id+':'+fx+':'+j,sel.value?e.o[sel.value-1]:'');sel.disabled=true;sel.style.border='2px solid var('+(g?'--ok':'--bad')+')';
   const t=`${g?'✔':'✘ correcta: <b>'+it.a+'. '+esc(e.o[it.a-1])+'</b> —'} ${esc(it.e)}`;
   if(e.cloze)L.push(`<b>(${j+1})</b> ${t}`);else $('#fe'+j).innerHTML=`<div class="meta">${t}</div>`});
- const n=e.it.length,pc=Math.round(100*ok/n);fsc.ok+=ok;fsc.tot+=n;if(pc>=60)fsc.ap++;
+ save();const n=e.it.length,pc=Math.round(100*ok/n);fsc.ok+=ok;fsc.tot+=n;if(pc>=60)fsc.ap++;
  $('#res').innerHTML=`<div class="box ${pc>=60?'res-ok':'res-bad'}"><b>${ok}/${n} (${pc}%) — ${pc>=60?'Aprobado':'No llega al 60%'}</b>${L.length?'<br><br>'+L.join('<br>'):''}</div>`;
  $('#frow').innerHTML=`<button class="btn" onclick="fx++;finShow()">Siguiente →</button>`;
  $('#cnt').textContent=`${fx+1}/${fin.ex.length} · ✔${fsc.ok}/${fsc.tot}`;$('#res').scrollIntoView({behavior:'smooth',block:'nearest'})}
 function finEnd(){const pc=fsc.tot?Math.round(100*fsc.ok/fsc.tot):0;if(fsc.tot&&(fs[fin.id]==null||pc>fs[fin.id])){fs[fin.id]=pc;localStorage.setItem('iaF',JSON.stringify(fs))}
  M.innerHTML=`<div class="card"><h2>Terminaste el final 🎉</h2><p>${fsc.ok} de ${fsc.tot} casilleros bien (${pc}%).<br>Ejercicios con 60% o más: ${fsc.ap} de ${fin.ex.length}.</p><button class="btn" onclick="finStart('${fin.id}')">Otra vez</button><button class="btn sec" onclick="goHome()">Inicio</button></div>`}
+function logErr(id,w){const p=st.err[id]||{n:0};p.n++;if(w)p.w=w;p.d=Date.now();st.err[id]=p;save()}
+const FT=t=>/úsqueda/.test(t)?'busqueda':/mparrillado|Agrupamiento/.test(t)?'emparrillado':/Protocolo|conceptos|conocimiento|resistente|implícita/.test(t)?'protocolos':/Genético/.test(t)?'ag':/RNA/.test(t)?'rna':/ML/.test(t)?'ml':/Experto/.test(t)?'sbc':/Proceso/.test(t)?'proceso':'tecnologia';
+function errItem(id){if(id[0]!='F'||id[1]!=':'){const q=byId[id];if(!q||q.pend)return null;return{t:q.t,src:SECS[q.sec],s:q.s,c:q.o[q.a],e:q.e}}
+ const[,fid,x,j]=id.split(':'),f=FIN.find(f=>f.id==fid),e=f&&f.ex[x],it=e&&e.it[j];if(!it)return null;
+ let s=it.s;if(e.cloze){const p=e.q.split('{}');s='Completar: «…'+p[j].slice(-140)+' ____ '+(p[+j+1]||'').slice(0,60)+'…»'}else s=e.q.replace(/\.\.\.$/,'')+' '+s;
+ return{t:FT(e.t),src:f.n+' · '+e.t,s,c:e.o[it.a-1],e:it.e}}
+function errs(){const G={};Object.entries(st.err).forEach(([id,p])=>{const it=errItem(id);if(!it)return;it.n=p.n;it.w=p.w;(G[it.t]=G[it.t]||[]).push(it)});
+ const ks=Object.keys(G).sort((a,b)=>G[b].reduce((s,x)=>s+x.n,0)-G[a].reduce((s,x)=>s+x.n,0));
+ let h='<h1>🎯 Dónde me suelo equivocar</h1><p class="meta">Se arma solo con cada pregunta que errás en práctica, simulacros, repaso y finales (aunque después la aciertes, queda registrada). Ordenado por los temas donde más fallás.</p>';
+ if(!ks.length)h+='<div class="box hint">Todavía no hay errores registrados. A medida que practiques, acá se va armando tu resumen.</div>';
+ else h+='<div class="box res-bad"><b>Tus temas flojos:</b><br>'+ks.map(k=>`${(NOTES[k]||{title:k}).title}: <b>${G[k].length}</b> pregunta${G[k].length>1?'s':''}`).join('<br>')+'</div>';
+ ks.forEach(k=>{h+=`<h2>${(NOTES[k]||{title:k}).title}</h2><div class="box hint"><b>⚠ Trampas típicas del tema</b><ul>${(TRAMPAS[k]||TRAMPAS.otros).map(x=>'<li>'+x+'</li>').join('')}</ul></div>`;
+  G[k].sort((a,b)=>b.n-a.n).forEach(x=>{h+=`<div class="box" style="border:1px solid var(--bd)"><div class="meta">${esc(x.src||'')}${x.n>1?' · <b style="color:var(--bad)">fallada '+x.n+' veces</b>':''}</div>
+  <p>❓ <b>Si te preguntan:</b> ${esc(x.s)}</p><p>✅ <b>Entonces:</b> ${esc(x.c)}</p>${x.w?`<p>🚫 <b>Cuidado:</b> solías pensar «${esc(x.w)}», pero en realidad es «${esc(x.c)}».</p>`:''}${x.e?`<p class="meta">💬 ${esc(x.e)}</p>`:''}</div>`})});
+ h+='<hr>'+ALGOS;openM(h)}
 function tog(k){const i=st.secs.indexOf(k);i<0?st.secs.push(k):st.secs.splice(i,1);save();goHome()}
 function start(m){mode=m;let pool;
  if(m=='pend')pool=PEND.slice();else if(m=='pendflag')pool=PEND.filter(q=>st.pend[q.id]&&st.pend[q.id].f);else if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
@@ -123,7 +139,7 @@ function delQ(){const q=deck[pos];if(!confirm('¿Eliminar esta pregunta? No va a
 function hint(){$('#hint').innerHTML=`<div class="box hint">💡 ${esc(deck[pos].h)}</div>`}
 function ans(i){const q=deck[pos];if(q.pend)return pans(i);if(q._done)return;q._done=1;const good=i==q.a;
  document.querySelectorAll('.opt').forEach(b=>{const k=+b.dataset.i;if(k==q.a)b.classList.add('ok');else if(k==i)b.classList.add('bad');b.disabled=true});
- st.seen[q.id]=1;if(good){score.ok++;st.ok[q.id]=1;if(st.wrong[q.id]){st.wrong[q.id]--;if(st.wrong[q.id]<=0)delete st.wrong[q.id]}}else{score.bad++;st.wrong[q.id]=2}save();
+ st.seen[q.id]=1;if(good){score.ok++;st.ok[q.id]=1;if(st.wrong[q.id]){st.wrong[q.id]--;if(st.wrong[q.id]<=0)delete st.wrong[q.id]}}else{score.bad++;st.wrong[q.id]=2;logErr(q.id,q.o[i])}save();
  $('#res').innerHTML=`<div class="box ${good?'res-ok':'res-bad'}"><b>${good?'¡Correcto!':'Incorrecto.'}</b> ${good?'':'La respuesta es: <b>'+esc(q.o[q.a])+'</b>'}<br><br>${esc(q.e)}${!good?'<br><br><span class="meta">Se agregó a "Repetir preguntas que fallé": vas a tener que acertarla 2 veces para sacarla.</span>':''}</div>
  <div class="row"><button class="btn sec" onclick="note('${q.t}')">📖 Repasar el tema</button><button class="btn" onclick="delete deck[pos]._done;pos++;show()">Siguiente →</button></div>`;
  $('#cnt').textContent=`${pos+1}/${deck.length} · ✔${score.ok} ✘${score.bad}`;$('#res').scrollIntoView({behavior:'smooth',block:'nearest'})}
