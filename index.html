@@ -118,17 +118,32 @@ function errs(){const G={};Object.entries(st.err).forEach(([id,p])=>{const it=er
   G[k].sort((a,b)=>b.n-a.n).forEach(x=>{h+=`<div class="box" style="border:1px solid var(--bd)"><div class="meta">${esc(x.src||'')}${x.n>1?' · <b style="color:var(--bad)">fallada '+x.n+' veces</b>':''}</div>
   <p>❓ <b>Si te preguntan:</b> ${esc(x.s)}</p><p>✅ <b>Entonces:</b> ${esc(x.c)}</p>${x.w?`<p>🚫 <b>Cuidado:</b> solías pensar «${esc(x.w)}», pero en realidad es «${esc(x.c)}».</p>`:''}${x.e?`<p class="meta">💬 ${esc(x.e)}</p>`:''}</div>`})});
  h+='<hr>'+ALGOS;openM(h)}
-function expProg(){const L='IAPROG:'+btoa(unescape(encodeURIComponent(JSON.stringify({st,fs}))));
- openM(`<h2>📤 Tu progreso</h2><p>Copiá este código y mandátelo (WhatsApp, mail, etc.). En el otro dispositivo: Inicio → 📥 Importar.</p><textarea id="pt" readonly style="width:100%;height:200px;font-size:11px">${L}</textarea><button class="btn" onclick="$('#pt').select();(navigator.clipboard?navigator.clipboard.writeText($('#pt').value):Promise.reject()).then(()=>alert('Copiado'),()=>{document.execCommand('copy');alert('Copiado')})">📋 Copiar código</button>`)}
-function impProg(){openM(`<h2>📥 Importar progreso</h2><p>Pegá el código que exportaste en el otro dispositivo. Se suma a lo que ya tenés acá.</p><textarea id="pt" style="width:100%;height:200px;font-size:11px" placeholder="IAPROG:..."></textarea><button class="btn" onclick="doImp()">Importar y combinar</button>`)}
-function doImp(){let d;try{const v=$('#pt').value.trim().replace(/^IAPROG:/,'').replace(/\\s/g,'');d=JSON.parse(decodeURIComponent(escape(atob(v))))}catch(e){alert('El código no es válido. Copialo completo.');return}
- const o=d.st||{},mx=(a,b)=>Math.max(a||0,b||0);
- ['seen','ok','del'].forEach(k=>Object.assign(st[k],o[k]||{}));
- Object.entries(o.wrong||{}).forEach(([k,v])=>st.wrong[k]=mx(st.wrong[k],v));
- Object.entries(o.err||{}).forEach(([k,v])=>{const p=st.err[k];if(!p){st.err[k]=v;return}p.n=mx(p.n,v.n);if(v.w&&(!p.w||(v.d||0)>(p.d||0))){p.w=v.w;p.d=v.d}});
- Object.entries(o.pend||{}).forEach(([k,v])=>{if(!st.pend[k])st.pend[k]=v;else if(v.f)st.pend[k].f=true});
+const ALLQ=()=>[...Q,...PEND],b64u=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),ub64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function zip(u,d){const S=d?DecompressionStream:CompressionStream;return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer())}
+async function progCode(){const A=ALLQ(),bits=o=>{const u=new Uint8Array(Math.ceil(A.length/8));A.forEach((q,i)=>{if(o[q.id])u[i>>3]|=1<<(i&7)});return b64u(u)},ix={};A.forEach((q,i)=>ix[q.id]=i);
+ const e=[];Object.entries(st.err).forEach(([k,v])=>{if(k.startsWith('F:')){const[,f,x,j]=k.split(':'),E=(FIN.find(z=>z.id==f)||{ex:[]}).ex[x];e.push([f+':'+x+':'+j,v.n,v.w&&E?E.o.indexOf(v.w):-1])}else if(ix[k]!=null){const q=byId[k];e.push([ix[k],v.n,v.w?q.o.indexOf(v.w):-1])}});
+ const o={s:bits(st.seen),o:bits(st.ok),d:bits(st.del),w:Object.entries(st.wrong).filter(([k])=>ix[k]!=null).map(([k,v])=>[ix[k],v]),e,p:Object.entries(st.pend).filter(([k])=>ix[k]!=null).map(([k,v])=>[ix[k],v.a??-1,v.f?1:0]),f:fs};
+ const u=new TextEncoder().encode(JSON.stringify(o));try{return 'z'+b64u(await zip(u))}catch(_){return 'j'+b64u(u)}}
+async function readCode(t){t=(t||'').replace(/\s/g,'');const m=t.match(/[#&?]p=([A-Za-z0-9_-]+)/);let c=m?m[1]:t.replace(/[^A-Za-z0-9_-]/g,'');const z=c[0]=='z';c=c.slice(1);
+ let u=ub64(c);if(z)u=await zip(u,1);const o=JSON.parse(new TextDecoder().decode(u)),A=ALLQ(),un=b=>{const u=ub64(b),r={};A.forEach((q,i)=>{if(u[i>>3]&(1<<(i&7)))r[q.id]=1});return r};
+ const err={};o.e.forEach(([k,n,w])=>{if(typeof k=='string'){const[f,x]=k.split(':'),E=(FIN.find(z=>z.id==f)||{ex:[]}).ex[x];err['F:'+k]={n,w:E&&w>=0?E.o[w]:undefined}}else{const q=A[k];if(q)err[q.id]={n,w:w>=0?q.o[w]:undefined}}});
+ const wr={},pe={};o.w.forEach(([i,v])=>{if(A[i])wr[A[i].id]=v});o.p.forEach(([i,a,f])=>{if(A[i])pe[A[i].id]=Object.assign(a>=0?{a}:{},f?{f:true}:{})});
+ return{st:{seen:un(o.s),ok:un(o.o),del:un(o.d),wrong:wr,err,pend:pe},fs:o.f}}
+async function expProg(){const c=await progCode(),L=location.href.split(/[?#]/)[0]+'#p='+c;
+ openM(`<h2>📤 Tu progreso</h2><p><b>Opción fácil:</b> mandate este link (WhatsApp, mail) y abrilo en el otro dispositivo: se importa solo.</p><textarea id="pt" readonly style="width:100%;height:120px;font-size:11px">${L}</textarea>
+ <button class="btn" onclick="cpy()">📋 Copiar link</button>${navigator.share?`<button class="btn sec" onclick="navigator.share({title:'Mi progreso IA',url:$('#pt').value}).catch(()=>{})">📲 Compartir</button>`:''}
+ <p class="meta">Si tenés la app instalada en la pantalla de inicio y el link se abre en el navegador, copiá el link y pegalo en 📥 Importar dentro de la app.</p>`)}
+function cpy(){const t=$('#pt');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>alert('Copiado'),()=>{document.execCommand('copy');alert('Copiado')})}
+function impProg(){openM(`<h2>📥 Importar progreso</h2><p>Pegá el link o el código del otro dispositivo (no importa si tiene espacios o saltos de línea). Se suma a lo que ya tenés acá.</p><textarea id="pt" style="width:100%;height:150px;font-size:11px"></textarea><button class="btn" onclick="doImp($('#pt').value)">Importar y combinar</button>`)}
+async function doImp(t){let d;try{d=await readCode(t)}catch(e){alert('No pude leer el código. Probá copiar el link entero de nuevo.');return}
+ const o=d.st,mx=(a,b)=>Math.max(a||0,b||0);
+ ['seen','ok','del'].forEach(k=>Object.assign(st[k],o[k]));
+ Object.entries(o.wrong).forEach(([k,v])=>st.wrong[k]=mx(st.wrong[k],v));
+ Object.entries(o.err).forEach(([k,v])=>{const p=st.err[k];if(!p){st.err[k]=v;return}p.n=mx(p.n,v.n);if(v.w&&!p.w)p.w=v.w});
+ Object.entries(o.pend).forEach(([k,v])=>{if(!st.pend[k])st.pend[k]=v;else if(v.f)st.pend[k].f=true});
  Object.entries(d.fs||{}).forEach(([k,v])=>fs[k]=mx(fs[k],v));
  save();localStorage.setItem('iaF',JSON.stringify(fs));closeM();goHome();alert('¡Listo! Progreso combinado.')}
+if(/#p=/.test(location.hash)){const h=location.hash;history.replaceState(null,'',location.pathname);setTimeout(()=>{if(confirm('¿Importar el progreso del otro dispositivo y combinarlo con el de acá?'))doImp(h)},300)}
 function tog(k){const i=st.secs.indexOf(k);i<0?st.secs.push(k):st.secs.splice(i,1);save();goHome()}
 function start(m){mode=m;let pool;
  if(m=='pend')pool=PEND.slice();else if(m=='pendflag')pool=PEND.filter(q=>st.pend[q.id]&&st.pend[q.id].f);else if(m=='wrong')pool=Object.keys(st.wrong).map(i=>byId[i]).filter(Boolean);
